@@ -3,7 +3,6 @@ import requests
 from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote
 
-# 멀티페이지 충돌 방지용 페이지 설정
 try:
     st.set_page_config(
         page_title="서울 동북·서북권 날씨 예보",
@@ -13,7 +12,6 @@ try:
 except Exception:
     pass
 
-# 라이트 모드 카드 스타일 커스텀 CSS
 st.markdown("""
 <style>
     .stApp {
@@ -174,7 +172,6 @@ def fetch_short_term_forecast(nx, ny, service_key):
     except Exception:
         return None, None, None
 
-# --- 화면 렌더링 ---
 service_key = get_service_key()
 now_kst = get_kst_now()
 
@@ -236,4 +233,65 @@ st.markdown(f"""
         </div>
     </div>
 </div>
-""", unsafe_allow_html=True
+""", unsafe_allow_html=True)
+
+st.subheader("🗓️ 3일간 시간대별 예보 (아침 · 정오 · 저녁)")
+
+if not forecast_data:
+    st.error("기상청 API 데이터를 가져오지 못했습니다. Secrets의 `kma_api` 키가 올바른지 또는 공공데이터포털 활용승인 상태를 확인해 주세요.")
+else:
+    target_slots = [
+        ("아침 (06:00)", "0600"),
+        ("정오 (12:00)", "1200"),
+        ("저녁 (18:00)", "1800"),
+    ]
+
+    day_labels = ["오늘", "내일", "모레"]
+    cols = st.columns(3)
+
+    for idx in range(3):
+        target_day = now_kst + timedelta(days=idx)
+        ymd = target_day.strftime("%Y%m%d")
+        display_date = target_day.strftime("%m월 %d일 (%a)")
+
+        with cols[idx]:
+            slots_html = ""
+            for label, hhmm in target_slots:
+                info = forecast_data.get((ymd, hhmm))
+
+                if info:
+                    tmp = f"{info.get('TMP', '-')}°C"
+                    pop = f"{info.get('POP', '0')}%"
+                    emoji, desc = get_weather_emoji(info.get("SKY", "1"), info.get("PTY", "0"))
+                    slots_html += f"""
+                    <div class="time-slot">
+                        <div>
+                            <div style="font-weight: 700; color: #1E293B; font-size: 0.95rem;">{label}</div>
+                            <div style="font-size: 0.85rem; color: #64748B;">{desc} · 💧 {pop}</div>
+                        </div>
+                        <div style="font-size: 1.45rem; font-weight: 800; color: #0F172A;">
+                            {emoji} {tmp}
+                        </div>
+                    </div>
+                    """
+                else:
+                    slots_html += f"""
+                    <div class="time-slot" style="opacity: 0.65;">
+                        <div>
+                            <div style="font-weight: 700; color: #475569; font-size: 0.95rem;">{label}</div>
+                            <div style="font-size: 0.82rem; color: #94A3B8;">발표 시각 경과</div>
+                        </div>
+                        <div style="font-size: 1.1rem; font-weight: 600; color: #94A3B8;">
+                            -
+                        </div>
+                    </div>
+                    """
+
+            st.markdown(f"""
+            <div class="forecast-day-card">
+                <div class="day-title">{day_labels[idx]} · {display_date}</div>
+                {slots_html}
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.caption(f"※ 예보 발표 기준: {b_date[:4]}-{b_date[4:6]}-{b_date[6:]} {b_time[:2]}:00 발표 데이터")
