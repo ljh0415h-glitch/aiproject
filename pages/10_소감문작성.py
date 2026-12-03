@@ -58,8 +58,8 @@ st.caption(
 api_key = st.secrets.get("gemini_api")
 if not api_key:
     st.error(
-        "Streamlit Secrets에 `gemini_api` 키가 설정되어 있지 않습니다. "
-        "Streamlit Cloud 대시보드의 App settings → Secrets에 `gemini_api = \"발급받은_키\"`를 추가해 주세요."
+        'Streamlit Secrets에 `gemini_api` 키가 설정되어 있지 않습니다. '
+        'Streamlit Cloud 대시보드의 App settings → Secrets에 `gemini_api = "발급받은_키"`를 추가해 주세요.'
     )
     st.stop()
 
@@ -86,30 +86,5 @@ with col_input:
         "소감문에 포함할 단어 선택 (최소 5개 ~ 최대 20개)",
         options=ALL_KEYWORDS,
         max_selections=20,
-        placeholder="단어를 검색하거나 클릭해서 5~20개를 선택하세요",
-    )
-
-    count_color = "green" if 5 <= len(selected_words) <= 20 else "red"
-    st.markdown(
-        f"현재 선택된 단어 수: **:{count_color}[{len(selected_words)}개]** "
-        f"(최소 5개, 최대 20개 필요)"
-    )
-
-    user_memo = st.text_area(
-        "간단 소감 메모 (선택)",
-        height=130,
-        placeholder=(
-            "기억에 남는 활동, 함께했던 분위기, 느낀 점이나 남기고 싶은 말을 "
-            "자유롭게 짧게 적어 주세요. 비워 두어도 작성할 수 있습니다."
-        ),
-    )
-
-    generate_clicked = st.button("소감문 생성하기", type="primary", use_container_width=True)
-
-with col_guide:
-    st.subheader("2. 단어 뜻 사전 (30개)")
-    with st.expander("전체 30개 단어 의미 보기", expanded=False):
-        for word, desc in KEYWORDS_WITH_DESC.items():
-            st.markdown(f"- **{word}**: {desc}")
-
-    st.info
+        placeholder="단어를 검색
+    
