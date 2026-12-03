@@ -8,7 +8,6 @@ st.set_page_config(
     layout="wide",
 )
 
-# 30개 핵심 단어 및 의미 정의
 KEYWORDS_WITH_DESC = {
     # 1. 배움과 깨달음
     "통찰": "사물이나 현상을 꿰뚫어 보는 깊은 이해를 얻었을 때 사용합니다.",
@@ -49,21 +48,48 @@ KEYWORDS_WITH_DESC = {
 
 ALL_KEYWORDS = list(KEYWORDS_WITH_DESC.keys())
 
+
+def generate_essay(client: genai.Client, prompt: str, system_instruction: str) -> str:
+    candidate_models = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
+    last_error = None
+
+    for model_name in candidate_models:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.7,
+                ),
+            )
+            text = (getattr(response, "text", None) or "").strip()
+            if text:
+                return text
+        except Exception as err:
+            last_error = err
+
+    raise RuntimeError(f"모델 호출에 실패했습니다: {last_error}")
+
+
 st.title("✍️ 교육 소감문 작성 웹앱")
 st.caption(
     "교육명과 목표 글자수, 핵심 단어(5~20개)를 고르면 5단계 소감문 흐름에 맞춰 담백하고 진정성 있게 작성해 드립니다."
 )
 
-# API 키 확인
 api_key = st.secrets.get("gemini_api")
 if not api_key:
     st.error(
         'Streamlit Secrets에 `gemini_api` 키가 설정되어 있지 않습니다. '
-        'Streamlit Cloud 대시보드의 App settings → Secrets에 `gemini_api = "발급받은_키"`를 추가해 주세요.'
+        'App settings → Secrets에 `gemini_api = "발급받은_키"`를 추가해 주세요.'
     )
     st.stop()
 
-client = genai.Client(api_key=api_key)
+try:
+    client = genai.Client(api_key=api_key)
+except Exception as e:
+    st.error(f"Gemini 클라이언트를 초기화하는 중 오류가 발생했습니다: {e}")
+    st.stop()
 
 col_input, col_guide = st.columns([1.4, 1], gap="large")
 
@@ -86,5 +112,61 @@ with col_input:
         "소감문에 포함할 단어 선택 (최소 5개 ~ 최대 20개)",
         options=ALL_KEYWORDS,
         max_selections=20,
-        placeholder="단어를 검색
-    
+        placeholder="단어를 검색하거나 클릭해서 5~20개를 선택하세요",
+    )
+
+    count_color = "green" if 5 <= len(selected_words) <= 20 else "red"
+    st.markdown(
+        f"현재 선택된 단어 수: **:{count_color}[{len(selected_words)}개]** "
+        f"(최소 5개, 최대 20개 필요)"
+    )
+
+    user_memo = st.text_area(
+        "간단 소감 메모 (선택)",
+        height=130,
+        placeholder=(
+            "기억에 남는 활동, 함께했던 분위기, 느낀 점이나 남기고 싶은 말을 "
+            "자유롭게 짧게 적어 주세요. 비워 두어도 작성할 수 있습니다."
+        ),
+    )
+
+    generate_clicked = st.button(
+        "소감문 생성하기", type="primary", use_container_width=True
+    )
+
+with col_guide:
+    st.subheader("2. 단어 뜻 사전 (30개)")
+    with st.expander("전체 30개 단어 의미 보기", expanded=False):
+        for word, desc in KEYWORDS_WITH_DESC.items():
+            st.markdown(f"- **{word}**: {desc}")
+
+    st.info(
+        "**자동 반영되는 5단계 흐름**\n"
+        "1. 참여 계기 및 첫인상\n"
+        "2. 활동 과정 및 인상 깊었던 순간\n"
+        "3. 배운 점 및 깨달음\n"
+        "4. 아쉬운 점 및 성찰\n"
+        "5. 향후 다짐 및 적용 계획"
+    )
+
+if generate_clicked:
+    if not education_name.strip():
+        st.warning("교육명을 입력해 주세요.")
+        st.stop()
+
+    if len(selected_words) < 5:
+        st.warning(
+            f"단어를 최소 5개 이상 선택해 주세요. (현재 {len(selected_words)}개 선택됨)"
+        )
+        st.stop()
+
+    if len(selected_words) > 20:
+        st.warning(
+            f"단어는 최대 20개까지만 선택할 수 있습니다. (현재 {len(selected_words)}개 선택됨)"
+        )
+        st.stop()
+
+    word_details_text = "\n".join(
+        f"- {w}: {KEYWORDS_WITH_DESC[w]}" for w in selected_words
+    )
+    memo_text =
